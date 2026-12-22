@@ -19,6 +19,11 @@ INSERT INTO empleados (id, persona_id, sucursal_id, codigo_empleado, cargo, fech
 UPDATE sucursales SET administrador_id = id WHERE id IN (1, 2);
 INSERT INTO usuarios (id, persona_id, email, password_hash) VALUES (1, 1, 'ana@weber.test', '$argon2id$inventado1'), (2, 2, 'luis@weber.test', '$argon2id$inventado2');
 INSERT INTO usuario_roles (usuario_id, rol_id, sucursal_id) VALUES (1, 1, NULL), (2, 2, 2);
+INSERT INTO permisos (id, nombre, descripcion) VALUES (1, 'ViewAny:Producto', 'Ver el catalogo'), (2, 'Create:Venta', 'Registrar ventas'), (3, 'Create:Pedido', NULL);
+INSERT INTO rol_permisos (rol_id, permiso_id) VALUES (1, 1), (1, 2), (1, 3), (2, 1), (2, 2), (2, 3), (3, 1), (3, 2), (4, 1);
+INSERT INTO tokens_refresco (usuario_id, token_hash, familia, creado_en, expira_en, revocado_en) VALUES
+ (1, REPEAT('a', 64), '018f0000-0000-7000-8000-00000000000a', '2026-02-01 13:00', '2026-02-08 13:00', '2026-02-01 13:15'), (1, REPEAT('b', 64), '018f0000-0000-7000-8000-00000000000a', '2026-02-01 13:15', '2026-02-08 13:15', NULL),
+ (2, REPEAT('c', 64), '018f0000-0000-7000-8000-00000000000b', '2026-02-01 14:00', '2026-02-08 14:00', NULL);
 INSERT INTO franjas_horarias (id, nombre, inicio, fin) VALUES (1, 'Mañana', '06:00', '14:00'), (2, 'Noche', '22:00', '06:00');
 INSERT INTO empleado_franjas VALUES (3, 'Lunes', 1), (4, 'Lunes', 2);
 INSERT INTO asistencias (empleado_id, entrada_en, salida_en, corregida_por_id, motivo_correccion) VALUES (3, '2026-01-05 11:00', '2026-01-05 19:00', NULL, NULL), (4, '2026-01-05 11:10', NULL, NULL, NULL), (3, '2026-01-06 11:00', '2026-01-06 19:00', 1, 'Olvidó marcar la salida');

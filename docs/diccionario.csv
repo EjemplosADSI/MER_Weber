@@ -202,6 +202,9 @@ pedidos;5;fecha;datetime;Sí;;;;;;Momento del pedido en UTC;
 pedidos;6;estado;enum('Enviado','Cerrado','Cancelado');Sí;;;Enviado;Enviado, Cerrado, Cancelado;;Cerrado: no se espera nada mas;
 pedidos;7;observaciones;varchar(1000);No;;;;;;Indicaciones al proveedor;
 pedidos;8;creado_en;datetime(6);Sí;;;CURRENT_TIMESTAMP(6);;;Registro en UTC;
+permisos;1;id;bigint unsigned;Sí;PK;;autonumérico;;;Identificador interno;
+permisos;2;nombre;varchar(100);Sí;única;;;regexp_like(nombre,_utf8mb4'^[A-Z][A-Za-z]+:[A-Z][A-Za-z]+$',_utf8mb4'c');;Accion y sobre que, por ejemplo Create:Producto;
+permisos;3;descripcion;varchar(300);No;;;;;;Explicacion para quien asigna permisos;
 personas;1;id;bigint unsigned;Sí;PK;;autonumérico;;;Identificador interno;
 personas;2;tipo_documento;enum('CC','CE','TI','RC','PAS','PPT');Sí;única (con otras);;;CC, CE, TI, RC, PAS, PPT;;"Tipo de documento; el NIT es de empresas";
 personas;3;documento;varchar(20);Sí;única (con otras);;;(((tipo_documento = _utf8mb4'PAS') and regexp_like(documento,_utf8mb4'^[A-Z0-9]{5,20}$',_utf8mb4'c')) or ((tipo_documento <> _utf8mb4'PAS') and regexp_like(documento,_utf8mb4'^[1-9][0-9]{2,14}$')));;"Numero sin puntos ni espacios; texto porque identifica";"Identificar, contactar, facturar o contratar; se corrige a pedido y se anonimiza cuando vence la obligacion de conservar facturas"
@@ -252,6 +255,8 @@ proveedores;5;contacto_telefono;varchar(16);No;;;;regexp_like(contacto_telefono,
 proveedores;6;plazo_pago_dias;smallint unsigned;Sí;;;30;(plazo_pago_dias <= 365);;Dias que da para pagar;
 proveedores;7;estado;enum('Activo','Inactivo');Sí;;;Activo;Activo, Inactivo;;Inactivo no recibe pedidos;
 proveedores;8;creado_en;datetime(6);Sí;;;CURRENT_TIMESTAMP(6);;;Registro en UTC;
+rol_permisos;1;rol_id;bigint unsigned;Sí;PK, FK;roles.id;;;;Rol que recibe el permiso;
+rol_permisos;2;permiso_id;bigint unsigned;Sí;PK, FK;permisos.id;;;;Permiso concedido;
 roles;1;id;bigint unsigned;Sí;PK;;autonumérico;;;Identificador interno;
 roles;2;nombre;varchar(60);Sí;única;;;;;Nombre del rol;
 roles;3;descripcion;varchar(300);Sí;;;;;;Que puede hacer;
@@ -269,6 +274,13 @@ sucursales;11;configuracion;json;No;;;;(json_type(configuracion) = _utf8mb4'OBJE
 sucursales;12;marca_principal;tinyint unsigned;No;única;;calculada;;;Permite una sola sede principal;
 sucursales;13;creado_en;datetime(6);Sí;;;CURRENT_TIMESTAMP(6);;;Registro en UTC;
 sucursales;14;actualizado_en;datetime(6);Sí;;;CURRENT_TIMESTAMP(6);;;Ultimo cambio en UTC;
+tokens_refresco;1;id;bigint unsigned;Sí;PK;;autonumérico;;;Identificador interno;
+tokens_refresco;2;usuario_id;bigint unsigned;Sí;FK;usuarios.id;;;;Cuenta que inicio la sesion;
+tokens_refresco;3;token_hash;char(64);Sí;única;;;regexp_like(token_hash,_utf8mb4'^[0-9a-f]{64}$',_utf8mb4'c');;"Huella SHA-256 del token; el token nunca se guarda";
+tokens_refresco;4;familia;char(36);Sí;;;;;;Une los tokens de una misma sesion para cerrarla completa;
+tokens_refresco;5;expira_en;datetime(6);Sí;;;;(expira_en > creado_en);;Hasta cuando sirve, en UTC;
+tokens_refresco;6;revocado_en;datetime(6);No;;;;;;"Cuando se cerro o se cambio por otro; NULL si sigue vigente";
+tokens_refresco;7;creado_en;datetime(6);Sí;;;CURRENT_TIMESTAMP(6);(expira_en > creado_en);;Registro en UTC;
 traslados;1;id;bigint unsigned;Sí;PK;;autonumérico;;;Identificador interno;
 traslados;2;lote_origen_id;bigint unsigned;Sí;FK;lotes_inventario.id;;;;Lote de donde salen;
 traslados;3;lote_destino_id;bigint unsigned;Sí;FK, única;lotes_inventario.id;;;;Lote creado en la otra sede, con el mismo costo y vencimiento;
