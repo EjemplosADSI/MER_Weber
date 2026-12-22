@@ -2,7 +2,7 @@
 
 Una comercializadora de viveres con varias sedes compra, vende y recibe devoluciones; necesita saber que hay en cada bodega, que vence, quien debe y cuanto gana, sin que las cifras se contradigan.
 
-Motor: mysql. 36 tablas, 304 columnas, 304 con descripción.
+Motor: mysql. 39 tablas, 316 columnas, 316 con descripción.
 
 ## Índice
 
@@ -28,18 +28,21 @@ Motor: mysql. 36 tablas, 304 columnas, 304 con descripción.
 | [franjas_horarias](#franjas_horarias) | Turnos de trabajo | 4 | 2 | 0 |
 | [lotes_inventario](#lotes_inventario) | Mercancia recibida, con su costo y vencimiento | 12 | 1000 | 5000 |
 | [movimientos_inventario](#movimientos_inventario) | Kardex: solo se agrega, nunca se cambia ni se borra | 14 | 1000 | 120000 |
-| [municipios](#municipios) | Municipios de Colombia segun el DANE | 7 | 1122 | 0 |
+| [municipios](#municipios) | Municipios de Colombia segun el DANE | 7 | 1123 | 0 |
 | [pago_ventas](#pago_ventas) | A que ventas se aplica cada pago; un abono puede cubrir varias | 3 | 0 | 38000 |
 | [pagos](#pagos) | Dinero recibido de clientes: pagos de contado y abonos | 11 | 0 | 38000 |
 | [pedidos](#pedidos) | Lo que se le pide a un proveedor; todavia no es inventario | 8 | 0 | 660 |
+| [permisos](#permisos) | Acciones que el sistema puede permitir | 3 | 90 | 5 |
 | [personas](#personas) | Cada persona natural una sola vez, sea empleado, cliente, proveedor o varias cosas | 15 | 1000 | 3000 |
 | [producto_categoria](#producto_categoria) | Categorias de cada producto | 5 | 1800 | 150 |
 | [producto_fotos](#producto_fotos) | Fotos de cada producto | 3 | 1500 | 300 |
 | [producto_sucursal](#producto_sucursal) | Catalogo, precio y topes propios de cada sede | 7 | 2400 | 200 |
 | [productos](#productos) | Catalogo comun a todas las sedes | 12 | 1200 | 100 |
 | [proveedores](#proveedores) | A quien se compra: una persona o una empresa | 8 | 2 | 0 |
+| [rol_permisos](#rol_permisos) | Que puede hacer cada rol | 2 | 250 | 10 |
 | [roles](#roles) | Roles del sistema | 3 | 2 | 0 |
 | [sucursales](#sucursales) | Sedes de Weber; cada una vende y tiene su propia bodega | 14 | 2 | 0 |
+| [tokens_refresco](#tokens_refresco) | Sesiones abiertas de cada cuenta | 7 | 0 | 9000 |
 | [traslados](#traslados) | Mercancia que pasa de una sede a otra; se hace con trasladar_lote | 8 | 0 | 200 |
 | [usuario_roles](#usuario_roles) | Que rol tiene cada cuenta y en que sede | 6 | 2 | 0 |
 | [usuarios](#usuarios) | Cuentas de ingreso; clientes y proveedores no tienen | 8 | 2 | 0 |
@@ -959,6 +962,29 @@ Lo que se le pide a un proveedor; todavia no es inventario
 
 - `tg_pedidos_autorizar`
 
+## permisos
+
+Acciones que el sistema puede permitir
+
+| # | Columna | Tipo | Obligatoria | Clave | Valor por defecto | Permitido | Ejemplo | Descripción | Dato personal |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | id | bigint unsigned | Sí | PK | autonumérico |  |  | Identificador interno |  |
+| 2 | nombre | varchar(100) | Sí | única |  | regexp_like(nombre,_utf8mb4'^[A-Z][A-Za-z]+:[A-Z][A-Za-z]+$',_utf8mb4'c') |  | Accion y sobre que, por ejemplo Create:Producto |  |
+| 3 | descripcion | varchar(300) | No |  |  |  |  | Explicacion para quien asigna permisos |  |
+
+**Reglas**
+
+- `ck_permisos_nombre`: regexp_like(nombre,_utf8mb4'^[A-Z][A-Za-z]+:[A-Z][A-Za-z]+$',_utf8mb4'c')
+
+**La usan**
+
+- rol_permisos por (permiso_id), al borrar CASCADE
+
+**Índices**
+
+- `PRIMARY` único: id
+- `uq_permisos_nombre` único: nombre
+
 ## personas
 
 Cada persona natural una sola vez, sea empleado, cliente, proveedor o varias cosas
@@ -1162,6 +1188,25 @@ A quien se compra: una persona o una empresa
 - `uq_proveedores_empresa` único: empresa_id
 - `uq_proveedores_persona` único: persona_id
 
+## rol_permisos
+
+Que puede hacer cada rol
+
+| # | Columna | Tipo | Obligatoria | Clave | Valor por defecto | Permitido | Ejemplo | Descripción | Dato personal |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | rol_id | bigint unsigned | Sí | PK, FK → roles.id |  |  |  | Rol que recibe el permiso |  |
+| 2 | permiso_id | bigint unsigned | Sí | PK, FK → permisos.id |  |  |  | Permiso concedido |  |
+
+**Depende de**
+
+- `fk_rol_permisos_permiso`: (permiso_id) → permisos (id), al borrar CASCADE, al cambiar NO ACTION
+- `fk_rol_permisos_rol`: (rol_id) → roles (id), al borrar CASCADE, al cambiar NO ACTION
+
+**Índices**
+
+- `fk_rol_permisos_permiso`: permiso_id
+- `PRIMARY` único: rol_id, permiso_id
+
 ## roles
 
 Roles del sistema
@@ -1174,6 +1219,7 @@ Roles del sistema
 
 **La usan**
 
+- rol_permisos por (rol_id), al borrar CASCADE
 - usuario_roles por (rol_id), al borrar RESTRICT
 
 **Índices**
@@ -1230,6 +1276,36 @@ Sedes de Weber; cada una vende y tiene su propia bodega
 - `PRIMARY` único: id
 - `uq_sucursales_codigo` único: codigo
 - `uq_sucursales_principal` único: marca_principal
+
+## tokens_refresco
+
+Sesiones abiertas de cada cuenta
+
+| # | Columna | Tipo | Obligatoria | Clave | Valor por defecto | Permitido | Ejemplo | Descripción | Dato personal |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | id | bigint unsigned | Sí | PK | autonumérico |  |  | Identificador interno |  |
+| 2 | usuario_id | bigint unsigned | Sí | FK → usuarios.id |  |  |  | Cuenta que inicio la sesion |  |
+| 3 | token_hash | char(64) | Sí | única |  | regexp_like(token_hash,_utf8mb4'^[0-9a-f]{64}$',_utf8mb4'c') |  | Huella SHA-256 del token; el token nunca se guarda |  |
+| 4 | familia | char(36) | Sí |  |  |  |  | Une los tokens de una misma sesion para cerrarla completa |  |
+| 5 | expira_en | datetime(6) | Sí |  |  | (expira_en > creado_en) |  | Hasta cuando sirve, en UTC |  |
+| 6 | revocado_en | datetime(6) | No |  |  |  |  | Cuando se cerro o se cambio por otro; NULL si sigue vigente |  |
+| 7 | creado_en | datetime(6) | Sí |  | CURRENT_TIMESTAMP(6) | (expira_en > creado_en) |  | Registro en UTC |  |
+
+**Reglas**
+
+- `ck_tokens_refresco_hash`: regexp_like(token_hash,_utf8mb4'^[0-9a-f]{64}$',_utf8mb4'c')
+- `ck_tokens_refresco_fechas`: (expira_en > creado_en)
+
+**Depende de**
+
+- `fk_tokens_refresco_usuario`: (usuario_id) → usuarios (id), al borrar CASCADE, al cambiar NO ACTION
+
+**Índices**
+
+- `idx_tokens_refresco_familia`: familia
+- `idx_tokens_refresco_vigentes`: usuario_id, expira_en
+- `PRIMARY` único: id
+- `uq_tokens_refresco_hash` único: token_hash
 
 ## traslados
 
@@ -1323,6 +1399,7 @@ Cuentas de ingreso; clientes y proveedores no tienen
 
 **La usan**
 
+- tokens_refresco por (usuario_id), al borrar CASCADE
 - usuario_roles por (usuario_id), al borrar CASCADE
 
 **Índices**
@@ -1530,8 +1607,8 @@ Factura de venta. El total se calcula en v_ventas; no se borra, se anula
 | T11 | Devolucion con base en el detalle, con empleado, fecha y monto | devoluciones, detalles_devolucion, RN5 |
 | T12 | Datos de la empresa modificables y uso en otras empresas | datos_empresa |
 | RF1-RF6 | Crear, consultar, filtrar, activar e inactivar usuarios | personas.estado, usuarios.estado, Q9 |
-| RF7 | Diferentes roles | roles, usuario_roles |
-| RF8 | Ingreso con usuario y clave | usuarios |
+| RF7 | Diferentes roles | roles, usuario_roles, permisos, rol_permisos |
+| RF8 | Ingreso con usuario y clave | usuarios, tokens_refresco |
 | RF9-RF15 | Gestionar categorias y sus productos | categorias, producto_categoria |
 | RF16 | Registrar ingreso de personal | asistencias |
 | RF17 | Reportes de ingreso | Q11 |

@@ -12,6 +12,18 @@ until docker exec $C mysql -uroot -h127.0.0.1 -e "SELECT 1" > /dev/null 2>&1; do
 
 echo "=== Base nueva con datos de ejemplo"
 m < Script.sql; m $B < pruebas/datos_ejemplo.sql
+
+echo "=== Datos del DANE, cargados dos veces: deben ser 33 y 1123"
+m $B < datos/dane.sql; m $B < datos/dane.sql
+echo "SELECT (SELECT COUNT(*) FROM departamentos) AS departamentos, (SELECT COUNT(*) FROM municipios) AS municipios" | m $B
+
+echo "=== Permisos y sesiones: las cuatro deben fallar"
+f(){ if r=$(echo "$2" | q); then echo "ACEPTADO, y no debia: $1"; exit 1; else echo "rechazado: $1 (${r%%:*})"; fi; }
+f "permiso sin la forma Accion:Objeto" "INSERT INTO permisos (nombre) VALUES ('crear producto')"
+f "token guardado sin huella" "INSERT INTO tokens_refresco (usuario_id,token_hash,familia,expira_en) VALUES (1,'token',UUID(),'2036-01-01')"
+f "sesion que nace vencida" "INSERT INTO tokens_refresco (usuario_id,token_hash,familia,expira_en) VALUES (1,SHA2('x',256),UUID(),'2020-01-01')"
+f "la misma huella dos veces" "INSERT INTO tokens_refresco (usuario_id,token_hash,familia,expira_en) VALUES (1,REPEAT('b',64),UUID(),'2036-01-01')"
+
 echo "SELECT venta_id, estado, total, pagado, saldo FROM v_ventas; SELECT nombre_producto, unidades_vendidas, unidades_devueltas, ingresos_totales, utilidad_bruta FROM v_rentabilidad_productos" | m $B
 
 echo "=== Varias cajas a la vez (v ventas, p pagos, d devoluciones)"
@@ -34,5 +46,5 @@ echo "DROP DATABASE weber_v3" | m
 cat historico/v2/Script.sql pruebas/datos_v2.sql | m
 echo "-- diagnostico: sin filas, se puede trasladar"; m weber < traslado/1_diagnostico.sql
 echo "CREATE DATABASE weber_v3" | m
-cat traslado/0001_tablas.sql traslado/2_trasladar.sql traslado/0002_vistas_y_reglas.sql | m $B
+cat traslado/0001_tablas.sql traslado/2_trasladar.sql traslado/0002_vistas_y_reglas.sql traslado/0003_permisos_y_sesiones.sql datos/dane.sql | m $B
 m $B < traslado/3_verificar.sql

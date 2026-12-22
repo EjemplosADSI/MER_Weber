@@ -1,4 +1,4 @@
-# Modelo Entidad-Relación - Sistema Weber (v3.0)
+# Modelo Entidad-Relación - Sistema Weber (v3.1)
 
 Modelo relacional para la compra, venta e inventario por lotes de **Weber**, una comercializadora de víveres con varias sedes. Despacha primero lo que vence primero (**FEFO**, *First Expired, First Out*).
 
@@ -15,7 +15,8 @@ Probado en MySQL 8.4 con datos inventados.
 | [`docs/diccionario.md`](docs/diccionario.md) | Cada tabla y columna explicada |
 | [`docs/decisiones.md`](docs/decisiones.md) | Qué se corrigió de la v2, por qué y qué falta confirmar |
 | [`docs/auditoria-v2.md`](docs/auditoria-v2.md) | Los 27 hallazgos con su evidencia |
-| [`traslado/`](traslado) | Paso de los datos de la v2 a la v3 |
+| [`datos/dane.sql`](datos/dane.sql) | Los 33 departamentos y 1.123 municipios del DANE |
+| [`traslado/`](traslado) | Paso de la v2 a la v3 y de la 3.0 a la 3.1 |
 | [`pruebas/`](pruebas) | Datos de ejemplo y pruebas automáticas |
 | [`historico/`](historico) | Modelos v1 y v2 |
 | [`CHANGELOG.md`](CHANGELOG.md) | Cambios por versión |
@@ -31,6 +32,8 @@ Probado en MySQL 8.4 con datos inventados.
 - Cada empresa usa su propia base y no comparte datos con otras.
 - El pedido, la factura del proveedor y lo que llega se registran por separado.
 - Una sola sede principal; su administrador es el gerente. Solo los administradores hacen pedidos.
+- Cada rol tiene sus permisos y se asigna para una sede o para todas.
+- De cada sesión se guarda la huella del token, nunca el token.
 
 El orden FEFO y el despacho los hace `finalizar_venta`. La base no asigna el número de factura: lo hace la aplicación.
 
@@ -40,7 +43,7 @@ El orden FEFO y el despacho los hace `finalizar_venta`. La base no asigna el nú
 |---|---|
 | Lugares y archivos | `departamentos`, `municipios`, `archivos` |
 | Empresa y personal | `datos_empresa`, `sucursales`, `empleados`, `franjas_horarias`, `empleado_franjas`, `asistencias` |
-| Personas y acceso | `personas`, `empresas`, `clientes`, `proveedores`, `usuarios`, `roles`, `usuario_roles` |
+| Personas y acceso | `personas`, `empresas`, `clientes`, `proveedores`, `usuarios`, `roles`, `usuario_roles`, `permisos`, `rol_permisos`, `tokens_refresco` |
 | Catalogo | `categorias`, `productos`, `producto_categoria`, `producto_fotos`, `producto_sucursal` |
 | Compras | `pedidos`, `detalles_pedido`, `compras`, `detalles_compra`, `devoluciones_compra`, `detalles_devolucion_compra` |
 | Ventas | `ventas`, `detalles_venta`, `pagos`, `pago_ventas`, `devoluciones`, `detalles_devolucion` |
@@ -119,6 +122,9 @@ erDiagram
     DETALLES_DEVOLUCION_COMPRA |o--o{ MOVIMIENTOS_INVENTARIO : "detalle_devolucion_compra"
     TRASLADOS |o--o{ MOVIMIENTOS_INVENTARIO : "traslado"
     EMPLEADOS ||--o{ MOVIMIENTOS_INVENTARIO : "empleado"
+    ROLES ||--o{ ROL_PERMISOS : "rol"
+    PERMISOS ||--o{ ROL_PERMISOS : "permiso"
+    USUARIOS ||--o{ TOKENS_REFRESCO : "usuario"
     EMPLEADOS |o--o{ SUCURSALES : "administrador"
 ```
 
@@ -153,6 +159,12 @@ Se llaman dentro de una transacción (`START TRANSACTION` … `COMMIT`). Si MySQ
 mysql -u root -p --default-character-set=utf8mb4 < Script.sql
 ```
 
+**Departamentos y municipios** (se puede repetir; no cambia los que ya existan):
+
+```bash
+mysql -u root -p --default-character-set=utf8mb4 weber_v3 < datos/dane.sql
+```
+
 **Ver ejemplos:** en una base de pruebas, cargue después `pruebas/datos_ejemplo.sql`:
 
 ```bash
@@ -165,11 +177,15 @@ mysql -u root -p --default-character-set=utf8mb4 weber_v3 < pruebas/datos_ejempl
 bash pruebas/probar.sh
 ```
 
+**Si ya instaló la 3.0:** haga un respaldo y ejecute `traslado/0003_permisos_y_sesiones.sql` en `weber_v3`. Agrega tres tablas y no cambia las demás.
+
 **Si ya usa la v2:** `Script.sql` no la actualiza. Con la aplicación detenida y un respaldo probado:
 
 1. En `weber`, ejecute `traslado/1_diagnostico.sql` y corrija cada fila que salga.
-2. Cree `weber_v3` vacía y ejecute en ella, en este orden: `traslado/0001_tablas.sql`, `traslado/2_trasladar.sql` y `traslado/0002_vistas_y_reglas.sql`.
+2. Cree `weber_v3` vacía y ejecute en ella, en este orden: `traslado/0001_tablas.sql`, `traslado/2_trasladar.sql`, `traslado/0002_vistas_y_reglas.sql` y `traslado/0003_permisos_y_sesiones.sql`.
 3. Ejecute `traslado/3_verificar.sql` y revise las diferencias. `weber` queda intacta y sirve para volver atrás.
+
+Los permisos de cada rol los carga la aplicación: `permisos` y `rol_permisos` quedan vacías.
 
 La v2 no guardaba el IVA de cada producto: queda en 0 y hay que completarlo antes de vender.
 
@@ -178,5 +194,3 @@ Con el registro binario activo, crear los disparadores exige un usuario con priv
 La conexión de la aplicación usa `time_zone = '+00:00'`: las fechas se guardan en UTC y se muestran en hora de Colombia.
 
 La aplicación hecha para la v2 no funciona sin cambios sobre la v3: cambian tablas, columnas y la forma de vender.
-
-Para entornos PostgreSQL / Python, consulte el proyecto monorepo oficial: [weber](https://github.com/Daom-Projects/weber).
